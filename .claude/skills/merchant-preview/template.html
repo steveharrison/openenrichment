@@ -1,0 +1,253 @@
+<title>Open Enrichment Merchant Changes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column of merchant records. Each record puts the icon and name on the left
+   and the bank statement lines on the right. A sticky bar holds the filters and the text tester. */
+:root {
+  --bg: #f2f4f8; --surface: #ffffff; --sunken: #e9ecf3; --line: #d5dae6;
+  --fg: #161b2c; --muted: #5b6480; --accent: #2f45d8; --accent-soft: #e2e6ff;
+  --add: #0f7a4d; --add-soft: #dcf3e7; --chg: #96600a; --chg-soft: #fbedd0; --rem: #b3292f; --rem-soft: #fbe1e1;
+  --hit: #fff1a8;
+  --display: "Space Grotesk", "Avenir Next", system-ui, sans-serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10131c; --surface: #191d2a; --sunken: #222738; --line: #313850;
+  --fg: #e8ebf5; --muted: #99a2bd; --accent: #92a0ff; --accent-soft: #272e5c;
+  --add: #5fd39b; --add-soft: #143525; --chg: #f0b95a; --chg-soft: #3b2d10; --rem: #ff8d8d; --rem-soft: #401b1d;
+  --hit: #5a4d0c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #10131c; --surface: #191d2a; --sunken: #222738; --line: #313850;
+  --fg: #e8ebf5; --muted: #99a2bd; --accent: #92a0ff; --accent-soft: #272e5c;
+  --add: #5fd39b; --add-soft: #143525; --chg: #f0b95a; --chg-soft: #3b2d10; --rem: #ff8d8d; --rem-soft: #401b1d;
+  --hit: #5a4d0c; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-family: var(--display); font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-family: var(--display); font-size: 1.15rem; margin: 0; }
+.lede { color: var(--muted); margin: 6px 0 0; max-width: 65ch; }
+.lede code, .other code, .field code { font-family: var(--mono); font-size: 0.88em; }
+header { display: flex; flex-direction: column; gap: 18px; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-variant-numeric: tabular-nums; }
+.counts div { display: flex; align-items: baseline; gap: 7px; color: var(--muted); }
+.counts b { font-family: var(--display); font-size: 1.5rem; color: var(--fg); }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  display: flex; flex-direction: column; gap: 10px; padding-block: 12px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: transparent;
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.seg button:hover { color: var(--fg); border-color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.seg button span { font-variant-numeric: tabular-nums; opacity: 0.7; margin-left: 4px; }
+input[type="search"], input[type="text"] { font: inherit; color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; min-width: 0; }
+#q { flex: 1 1 180px; }
+.tester { display: flex; flex: 1 1 100%; gap: 8px; align-items: center; }
+.tester label { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+#probe { flex: 1; font-family: var(--mono); font-size: 13px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#status { color: var(--muted); font-size: 13px; margin: 12px 0 0; min-height: 1.5em; }
+
+.list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.rec { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px 24px; }
+.who { display: flex; gap: 14px; min-width: 0; }
+.icon { flex: none; width: 56px; height: 56px; border-radius: 13px; overflow: hidden; background: var(--sunken);
+  display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 1.3rem; color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line); }
+.icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.meta { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.name { font-family: var(--display); font-weight: 700; font-size: 1.08rem; line-height: 1.25; overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.pill { font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 9px; background: var(--sunken); color: var(--muted); white-space: nowrap; }
+.pill.added { background: var(--add-soft); color: var(--add); }
+.pill.changed { background: var(--chg-soft); color: var(--chg); }
+.pill.removed { background: var(--rem-soft); color: var(--rem); }
+.pill.newicon { background: var(--accent-soft); color: var(--accent); }
+.sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.sub a { color: var(--accent); text-decoration: none; }
+.sub a:hover { text-decoration: underline; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+
+.stmt { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lines { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px dashed var(--line); }
+.lines li { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed var(--line);
+  font-family: var(--mono); font-size: 12.5px; }
+.lines .txt { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; flex: 1; }
+.lines mark { background: var(--hit); color: inherit; border-radius: 3px; padding: 1px 0; }
+.lines li.removed .txt { text-decoration: line-through; color: var(--muted); }
+.lines li .pill { font-family: var(--body); }
+.none { color: var(--muted); font-size: 13px; font-style: italic; }
+.rx { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; margin-top: 3px; }
+.diff { display: flex; flex-direction: column; gap: 8px; }
+.field { font-family: var(--mono); font-size: 12px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.field div { padding: 4px 9px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.field .fname { font-family: var(--body); font-size: 11px; font-weight: 600; color: var(--muted); background: var(--sunken); }
+.field .before { background: var(--rem-soft); color: var(--rem); }
+.field .after { background: var(--add-soft); color: var(--add); }
+.empty { text-align: center; color: var(--muted); padding: 40px 0; }
+.other { margin-top: 36px; display: flex; flex-direction: column; gap: 12px; }
+.other .field { background: var(--surface); }
+footer { margin-top: 32px; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 720px) { .rec { grid-template-columns: minmax(0, 1fr); } .tester { flex-wrap: wrap; } #probe { flex-basis: 100%; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Open Enrichment merchant changes</h1>
+      <p class="lede" id="lede"></p>
+    </div>
+    <div class="counts" id="counts"></div>
+  </header>
+
+  <div class="bar">
+    <div class="row">
+      <div class="seg" id="kindSeg" role="group" aria-label="Change type"></div>
+      <div class="seg" id="regionSeg" role="group" aria-label="Region"></div>
+      <input type="search" id="q" placeholder="Find a merchant, category or text" aria-label="Find a merchant">
+    </div>
+    <div class="tester">
+      <label for="probe">Test a statement line</label>
+      <input type="text" id="probe" placeholder="SQ *EQ CAFE &amp; BAK,Bunda Street" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+
+  <p id="status" aria-live="polite"></p>
+  <div class="list" id="list"></div>
+
+  <section class="other" id="other"></section>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const KINDS = { added: 'New', changed: 'Changed', removed: 'Removed' };
+const FIELD_NAMES = { name: 'Name', website_url: 'Website', icon_url: 'Icon file', address: 'Address', latitude: 'Latitude',
+  longitude: 'Longitude', category_id: 'Category ID', parent_id: 'Parent ID', background_colour: 'Background colour',
+  colour: 'Brand colour', apple_place_id: 'Apple place ID', google_place_id: 'Google place ID', mcc: 'MCC',
+  transaction_text_regexp: 'Match pattern' };
+const state = { kind: 'all', region: 'all', q: '', probe: '' };
+try { Object.assign(state, JSON.parse(localStorage.getItem('oe-filters') || '{}'), { q: '', probe: '' }); } catch (e) {}
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (v != null && v !== false) el.setAttribute(k, v); }
+  for (const kid of kids.flat()) { if (kid != null && kid !== false) el.append(kid); }
+  return el;
+}
+function toRegExp(src) {
+  try { return new RegExp(src.replace(/^\(\?i\)/, ''), /^\(\?i\)/.test(src) ? 'i' : ''); } catch (e) { return null; }
+}
+DATA.items.forEach(it => { it.re = toRegExp(it.regexp); });
+DATA.items.sort((a, b) => a.name.localeCompare(b.name));
+
+function marked(text, re) {
+  const m = re && re.exec(text);
+  if (!m || !m[0]) return [text];
+  return [text.slice(0, m.index), h('mark', {}, m[0]), text.slice(m.index + m[0].length)];
+}
+function record(it) {
+  const icon = h('div', { class: 'icon', style: it.bg ? 'background:' + it.bg : null });
+  if (it.icon && it.icon.src) icon.append(h('img', { src: it.icon.src, alt: '', loading: 'lazy' }));
+  else icon.append(it.name.charAt(0));
+  const tags = h('div', { class: 'tags' },
+    h('span', { class: 'pill ' + it.kind }, KINDS[it.kind]),
+    it.icon && it.icon.new && h('span', { class: 'pill newicon' }, 'New icon'),
+    h('span', { class: 'pill' }, it.regionName),
+    it.category && h('span', { class: 'pill' }, it.category));
+  let host = '';
+  try { host = it.website ? new URL(it.website).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+  const meta = h('div', { class: 'meta' },
+    h('div', { class: 'name' }, it.name), tags,
+    it.parent && h('div', { class: 'sub' }, 'Location of ' + it.parent + (it.icon && it.icon.inherited ? ' (uses its icon)' : '')),
+    host && h('div', { class: 'sub' }, h('a', { href: it.website, target: '_blank', rel: 'noopener' }, host)),
+    it.address && h('div', { class: 'sub' }, it.address),
+    h('div', { class: 'sub' },
+      [it.mcc && 'MCC ' + it.mcc, it.google && 'Google place ID', it.apple && 'Apple place ID',
+        !(it.icon && it.icon.src) && 'No icon'].filter(Boolean).join(' · ')),
+    it.colour && h('div', { class: 'sub' }, h('span', { class: 'swatch', style: 'background:' + it.colour }), 'Brand colour ' + it.colour));
+
+  const lines = it.examples.length
+    ? h('ul', { class: 'lines' }, it.examples.map(e => h('li', { class: e.s },
+        h('span', { class: 'txt' }, e.s === 'removed' ? e.t : marked(e.t, it.re)),
+        e.s === 'added' && h('span', { class: 'pill added' }, 'New'),
+        e.s === 'removed' && h('span', { class: 'pill removed' }, 'Removed'),
+        e.s !== 'removed' && it.re && !it.re.test(e.t) && h('span', { class: 'pill removed' }, 'No match'))))
+    : h('div', { class: 'none' }, 'No transaction examples in this row.');
+  const stmt = h('div', { class: 'stmt' },
+    h('div', {}, h('div', { class: 'label' }, 'Transaction examples'), lines),
+    it.diffs.length
+      ? h('div', {}, h('div', { class: 'label' }, 'Changed fields'), h('div', { class: 'diff', style: 'margin-top:5px' },
+          it.diffs.map(d => h('div', { class: 'field' },
+            h('div', { class: 'fname' }, FIELD_NAMES[d.field] || d.field),
+            h('div', { class: 'before' }, '− ' + (d.before || '(empty)')),
+            h('div', { class: 'after' }, '+ ' + (d.after || '(empty)'))))))
+      : h('div', {}, h('div', { class: 'label' }, 'Match pattern'), h('div', { class: 'rx' }, it.regexp || '(none)')));
+  return h('article', { class: 'rec' }, h('div', { class: 'who' }, icon, meta), stmt);
+}
+
+function visible() {
+  const q = state.q.trim().toLowerCase();
+  return DATA.items.filter(it =>
+    (state.kind === 'all' || it.kind === state.kind) &&
+    (state.region === 'all' || it.region === state.region) &&
+    (!q || [it.name, it.category, it.address, it.website, it.regexp, ...it.examples.map(e => e.t)].join('\n').toLowerCase().includes(q)) &&
+    (!state.probe.trim() || (it.re && it.re.test(state.probe.trim()))));
+}
+function seg(el, key, options) {
+  el.replaceChildren(...options.map(([value, label, n]) => {
+    const b = h('button', { type: 'button', 'aria-pressed': String(state[key] === value) }, label, h('span', {}, String(n)));
+    b.addEventListener('click', () => { state[key] = value; render(); });
+    return b;
+  }));
+}
+function render() {
+  const items = DATA.items, count = f => items.filter(f).length;
+  if (!items.some(it => it.region === state.region)) state.region = 'all';
+  if (state.kind !== 'all' && !items.some(it => it.kind === state.kind)) state.kind = 'all';
+  seg(document.getElementById('kindSeg'), 'kind', [['all', 'All', items.length],
+    ...Object.keys(KINDS).filter(k => count(it => it.kind === k)).map(k => [k, KINDS[k], count(it => it.kind === k)])]);
+  const regions = [...new Map(items.map(it => [it.region, it.regionName]))];
+  seg(document.getElementById('regionSeg'), 'region', [['all', 'All regions', items.length],
+    ...regions.map(([code, name]) => [code, name, count(it => it.region === code)])]);
+  const shown = visible();
+  document.getElementById('list').replaceChildren(...(shown.length ? shown.map(record)
+    : [h('div', { class: 'empty' }, state.probe.trim() ? 'No new or changed merchant matches this text.' : 'No merchant fits these filters.')]));
+  const probe = state.probe.trim();
+  document.getElementById('status').textContent = probe
+    ? shown.length + ' of the new or changed merchants match "' + probe + '". Merchants without changes are not tested.'
+    : 'Showing ' + shown.length + ' of ' + items.length + ' merchants. The highlight shows the text that the match pattern finds.';
+  try { localStorage.setItem('oe-filters', JSON.stringify({ kind: state.kind, region: state.region })); } catch (e) {}
+}
+
+(function init() {
+  const items = DATA.items, n = k => items.filter(it => it.kind === k).length;
+  const newIcons = items.filter(it => it.icon && it.icon.new).length;
+  const newExamples = items.reduce((s, it) => s + it.examples.filter(e => it.kind === 'added' || e.s === 'added').length, 0);
+  document.getElementById('lede').append(DATA.dirty ? 'Changes in the working tree on branch ' : 'Changes on branch ', h('code', {}, DATA.branch), ', compared with ', h('code', {}, DATA.base), ' (', h('code', {}, DATA.head), '). Made on ' + DATA.date + '.');
+  document.getElementById('counts').append(...[[n('added'), 'new merchants'], [n('changed'), 'changed merchants'],
+    [n('removed'), 'removed merchants'], [newIcons, 'new icons'], [newExamples, 'new transaction examples']]
+    .filter(([v, label]) => v || !label.startsWith('removed')).map(([v, label]) => h('div', {}, h('b', {}, String(v)), label)));
+  const other = document.getElementById('other');
+  if (DATA.other.length) {
+    other.append(h('h2', {}, 'Other changed files'));
+    DATA.other.forEach(o => other.append(h('div', { class: 'field' },
+      h('div', { class: 'fname' }, o.file),
+      o.removed.map(l => h('div', { class: 'before' }, '− ' + l)),
+      o.added.map(l => h('div', { class: 'after' }, '+ ' + l)))));
+  }
+  document.getElementById('foot').textContent = 'A snapshot of the repository. Make the page again to see later changes.';
+  document.getElementById('q').addEventListener('input', e => { state.q = e.target.value; render(); });
+  document.getElementById('probe').addEventListener('input', e => { state.probe = e.target.value; render(); });
+  render();
+})();
+</script>
